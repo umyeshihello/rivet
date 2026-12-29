@@ -1,49 +1,122 @@
 # Rivet
 
-Rivet is a standalone, rootless container engine for Linux x86-64. All executable project code is GNU assembly in Intel syntax, including the CLI, runtime, filesystem and archive handling, integration driver and sample workload. The binary starts at `_start` and calls the Linux kernel directly. It has no runtime libraries, daemon, shell scripts or dependencies on Docker, Podman, runc or other container tools.
+A rootless Linux container engine written entirely in x86-64 assembly. One 47 KB static binary with no libc, no daemon and no container runtime underneath: it talks straight to the kernel.
 
-## Build and try it
-
-Use a normal user account with unprivileged user namespaces enabled. The build uses GNU Make, the GNU assembler and linker. Tested on Debian 13 with a Linux 6.12 kernel. The runtime uses modern Linux facilities including `close_range`, `openat2`, pidfds and namespace joining via `setns`. Some hosts, nested containers and security profiles restrict these calls. Rivet reports a Linux errno if setup fails.
-
-```sh
-make clean
-make check
-./rivet build -t hello tests
-./rivet run --rm hello
+```console
+$ make alpine
+$ ./rivet run --rm -it alpine
+/ # cat /etc/alpine-release
+3.25.1
 ```
 
-The workload prints `hello from assembly PID 1`. The test target also builds the sample guest binary. No image download or service setup is needed. The test suite uses a private temporary store and launches Rivet with an empty PATH.
+It runs real distributions, including `apk` and `apt`, with interactive terminals, volumes, `exec`, snapshots and image import/export.
 
-Try a long-running container from the same image.
+> **Experimental.** Use it with workloads you trust. There is no seccomp filter, no resource limits and no security audit. See [Limits](#limits).
+
+## Benchmarks
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="bench/chart-dark.svg">
+  <img alt="Median latency, Rivet against Podman. Run Alpine: 91 against 591 ms. Run Debian slim: 622 against 585 ms. Exec: 3.5 against 311 ms." src="bench/chart-light.svg">
+</picture>
+
+| Median | Rivet | Podman | |
+| --- | ---: | ---: | --- |
+| `run --rm` Alpine | **91 ms** | 591 ms | 6.5× faster |
+| `run --rm` Debian slim | 622 ms | **585 ms** | about even (6% slower) |
+| `exec` in a running container | **3.5 ms** | 311 ms | 89× faster |
+| Load Alpine (3.7 MB gzip) | **0.34 s** | 0.97 s | 2.9× faster |
+| Load Debian slim (30 MB gzip) | **2.8 s** | 6.3 s | 2.3× faster |
+| Monitor memory per idle container | **168 KiB** | 718 KiB | 4.3× smaller |
+
+**Why Debian isn't faster:** Rivet copies the whole root filesystem for every new container, so `run` time and disk use grow with image size. Podman uses overlay layers, so its time stays flat. Expect Rivet to fall further behind on images larger than Debian slim.
+
+**Podman also does more per launch,** including cgroups, seccomp and layered storage. This measures what each command costs you, not equivalent work.
+
+Measured on a Xeon E5-2680 v3 with ext4 and Linux 6.12, against rootless Podman 5.4.2 with runc and overlay. Both engines used the same root filesystems with networking off, in alternating order: 15 Alpine runs, 10 Debian runs, 20 execs and 3 loads. The machine was in light use. Memory is the proportional set size of the processes each engine keeps running. Raw data is in [`bench/results.json`](bench/results.json). To reproduce it, save the two root filesystems that the Makefile downloads, then run:
 
 ```sh
-./rivet run -d --name demo hello /probe sleep
-./rivet ps
-./rivet exec demo /probe exec
-./rivet inspect demo
-./rivet pause demo
-./rivet unpause demo
-./rivet kill demo
-./rivet wait demo
-./rivet rm demo
+python3 bench/bench.py alpine.tar.gz debian.tar.gz /var/tmp/rivet-bench > bench/results.json
+python3 bench/chart.py
 ```
 
-The sample exec command intentionally returns 17. Wait prints 137 after a kill. The sample image contains only the assembly probe. To use a shell, import a Linux root filesystem containing the shell and its runtime dependencies.
+## Get started
 
-## Local images
+You need x86-64 Linux with unprivileged user namespaces, GNU Make and binutils. The `make alpine` and `make debian` targets also use curl. Rivet is tested on Debian 13 with Linux 6.12.
 
 ```sh
-./rivet import ./rootfs local /bin/sh
-./rivet run --rm -e MESSAGE=hello local /bin/sh -c 'echo "$MESSAGE"'
-./rivet save local > root.tar
-./rivet load restored /bin/sh < root.tar
-./rivet images
+git clone https://github.com/umyeshihello/rivet
+cd rivet
+make alpine debian      # build, then download and load the official images
+./rivet run --rm -it debian
 ```
 
-Import copies a directory. A local image consists of a filesystem tree and a default argument vector. Names use letters, numbers, hyphens, underscores, periods and colons. They cannot start with a period. Image names do not resolve through registries. The default store is `$HOME/.rivet`. Override it with an absolute `RIVET_HOME` path whose parent exists. Use a separate, private store outside the import tree.
+Also install the `uidmap` package and check that your user has a range in `/etc/subuid` and `/etc/subgid`, which is the default on Debian and Ubuntu. The kernel only lets a privileged helper map more than one user ID, so this is the one outside program Rivet calls. Without it, containers have only a root user, and `apt` needs `-o APT::Sandbox::User=root`.
 
-The scratch builder accepts exactly this line-oriented Dockerfile subset, with a final newline and an optional last line.
+### Install packages and save the result
+
+```sh
+./rivet run --name setup --network host debian sh -c 'apt-get update && apt-get install -y python3'
+./rivet commit setup debian-python
+./rivet run --rm debian-python python3 -c 'print(6 * 7)'
+```
+
+Containers have only loopback networking unless you pass `--network host`.
+
+### Run something in the background
+
+```sh
+./rivet run -dit --name box alpine
+./rivet exec -it box sh
+./rivet stop box
+./rivet rm box
+```
+
+### Share files
+
+```sh
+./rivet volume create data
+./rivet run --rm -v data:/data -v "$PWD:/src:ro" alpine ls /src
+```
+
+### Bring your own image
+
+```sh
+docker export CONTAINER | ./rivet load myimage /bin/sh
+```
+
+## Commands
+
+| | |
+| --- | --- |
+| Images | `images` `load` `save` `import` `build` `tag` `commit` `rmi` |
+| Containers | `run` `create` `start` `restart` `stop` `kill` `pause` `unpause` `wait` `rename` `rm` |
+| Inside | `exec` `logs` `cp` `export` `inspect` `ps` |
+| Storage | `volume create` `volume ls` `volume rm` |
+
+Options for `run` and `create` go before the image name:
+
+| Option | Effect |
+| --- | --- |
+| `-it` | Interactive terminal |
+| `-d` | Run in the background |
+| `--rm` | Remove the container when it exits |
+| `--name NAME` | Name it; also sets the hostname |
+| `-e KEY=VALUE` | Set an environment variable |
+| `-w DIR` | Working directory, created if missing |
+| `-v SOURCE:/path[:ro]` | Mount an existing volume, or an absolute host path |
+| `--network none\|host` | Isolated (default), or share the host's network |
+| `--read-only` | Read-only root filesystem |
+
+`./rivet --help` lists the full syntax. Data lives in `~/.rivet`; set `RIVET_HOME` to an absolute path to move it.
+
+## Limits
+
+**Not implemented:** registry pull and push, bridge networking and published ports, resource limits, seccomp, restart policies, and layered images.
+
+**Images** are flat root filesystems in tar or tar.gz form, not `docker save` or OCI archives. Ownership, modes and modification times are kept. Extended attributes, including file capabilities, are dropped, device nodes are skipped, and hard links become separate copies. `import` makes root the owner of everything.
+
+**Builds** support only this three-line Dockerfile, where `COPY` names one directory and `CMD` splits on spaces:
 
 ```dockerfile
 FROM scratch
@@ -51,28 +124,26 @@ COPY rootfs /
 CMD /probe
 ```
 
-COPY takes a single direct child directory of the build context. CMD splits arguments on spaces with no shell or quoting. Use `import` to supply an exact argument vector. Without a command, Rivet tries `/bin/sh`.
+**Behavior to expect:** `sudo` can't elevate a non-root user inside a container. `pause` stops only the main process. `commit` on a running container can catch files mid-write.
 
-Save and export write uncompressed filesystem tar streams. Load accepts basic tar archives containing regular files, directories and symlinks with short paths and parent directories first. The archive omits the image command, ownership, extended attributes and layer metadata. Docker image archives, OCI layouts, compression, PAX headers, hard links and device entries are unsupported.
+## How it works
 
-## Commands
+Each container has a supervisor, which holds its lock and records its exit status, and a second process that sets up the namespaces and relays the terminal. Your user becomes root inside a user namespace, and your subordinate ID range supplies the other users. The workload runs as PID 1 in its own mount, PID, IPC, UTS and network namespaces, with Docker's default capabilities confined to that user namespace.
 
-| Area | Commands and behavior |
+| Source | Responsibility |
 | --- | --- |
-| Images | `images`, `build -t`, `import`, `load`, `save`, `tag`, `commit`, `rmi`. Tags and snapshots are full copies. |
-| Containers | `create`, `run`, `start [-a]`, `restart`, `stop`, `kill`, `pause`, `unpause`, `wait`, `rename`, `rm [-f]`. Start defaults to detached. |
-| Processes | `ps [-aq]`, `inspect`, `exec`, `logs [-f]`. Detached output combines stdout and stderr. Foreground processes inherit the terminal. |
-| Files | `export NAME`, `cp HOST NAME:/file` and the reverse. Copy creates a new regular file. Export, copy and commit operate on the stored tree, excluding mounted data. |
-| Storage | `volume create NAME`, `volume ls`, `volume rm NAME`. Mount a pre-existing volume with `-v NAME:/data` or an absolute host directory with `-v /host/path:/data:ro`. Targets are single top-level directories. |
+| `abi.s` `util.s` | Syscall and control-flow macros, shared helpers |
+| `main.s` `container.s` | Command line, options, container lifecycle |
+| `runtime.s` `userns.s` `terminal.s` | Namespaces and mounts, ID mapping, pseudo-terminals |
+| `storage.s` `tree.s` `copy.s` | Images, containers and volumes on disk |
+| `archive.s` `inflate.s` `build.s` | Tar, gzip decompression, Dockerfile subset |
 
-Run and create accept `--name`, `-d`, `--rm`, `--read-only`, `-w`, repeated `-e KEY=VALUE`, `-v` and `--network none|host`. Put flags before the image. The default network is isolated. Host mode shares the host network. The engine does not provide bridge networking, published ports or registry pull/push.
+The engine, its test driver and the test workload are about 2,450 lines of GNU assembly in Intel syntax. Only the benchmark scripts are Python.
 
-## Runtime and limits
+## Tests
 
-Each launch creates a supervisor, a namespace setup process and the workload. The supervisor holds a directory lock while the container runs. The runtime maps the current user to guest UID 0, creates mount, PID, IPC, UTS and normally network namespaces, mounts procfs and a minimal dev tree, pivots to the private root, clears capabilities and sets no-new-privileges. The workload is PID 1. Stop sends SIGTERM, waits up to five seconds and escalates to SIGKILL. Pause and unpause signal PID 1 only. A paused container still appears active in ps.
+```sh
+make check
+```
 
-Use trusted workloads and local filesystem inputs. This experimental runtime has no seccomp policy, cgroup resource limits, multi-user mappings, production isolation audit, terminal allocation or automatic restart policy. Workloads must handle PID 1 signal and reaping duties. Snapshots of running containers can race with writes. A crash can leave partial state or a hidden staging directory. Use a disposable store for experiments.
-
-## Verification
-
-`make check` builds and runs the assembly driver in `tests/check.s`. It exercises a scratch build, PID and capability checks, descriptor closure, volume persistence and read-only enforcement, create/rename/copy, attached and detached execution, exec status, pause/resume, kill/wait, logs, commit, cleanup and a save/load round trip. To inspect linkage, run `readelf -d rivet` and `nm -u rivet`. The first reports no dynamic section and the second has no output.
+This runs the engine in a private temporary store with an empty `PATH`. It covers builds, isolation, volumes, the container lifecycle, `exec` exit codes, logs, snapshots, and tar and gzip round trips.

@@ -28,9 +28,6 @@
     lit rsi,"\val"
     jmp fatal
 .endm
-.equ DIR,0x30000
-.equ CREATE,0x20241
-.equ EXCL,0x200c1
 .equ MAX,65536
 vars home,cwd,base,name,entity,quiet,showAll,force
 .lcomm store,4096
@@ -59,12 +56,13 @@ _start:
     match r14,help,--help,help,-h
     match r14,version,--version,version
     # Keep private directory fds out of guest stdin, stdout and stderr.
-    sys 436,3,0xffffffff,0
+    raw umask,022
+    sys close_range,3,0xffffffff,0
 1:  lit rdi,"/dev/null"
-    sys 2,,2
+    sys open,,2
     cmpj b,eax,3,1b
-    raw 3,rax
-    sys 2,"offset dot",0x90000
+    raw close,rax
+    sys open,"offset dot",O_CLOEXEC|0x10000
     mov [cwd],rax
 envLoop:
     mov r12,[rbx]
@@ -86,14 +84,14 @@ defaultStore:
     mov edi,offset store
 customStore:
     cmpj ne,"byte ptr [rdi]",'/',badHome
-    raw 83,,0700
-    sys 2,,DIR
+    raw mkdir,,0700
+    sys open,,DIR
     mov [base],rax
-    sys 81,rax
-    sys 5,[base],"offset storeStat"
-    sys 79,"offset store",4096
+    sys fchdir,rax
+    sys fstat,[base],"offset storeStat"
+    sys getcwd,"offset store",4096
 .irp dir,containers,volumes,images
-    raw 83,"offset \dir",0700
+    raw mkdir,"offset \dir",0700
 .endr
     mov r13d,offset images
     match r14,newContainer,run,create
@@ -112,7 +110,7 @@ version:
 help:
     invoke print,"offset usage"
 ok:
-    raw 60,0
+    raw exit,0
 fail:
     neg rax
     invoke decimal,rax
@@ -124,18 +122,18 @@ fatal:
     lit rsi,"rivet: ",2
 fatalBody:
     invoke length,r12
-    raw 1,2,r12,rax
+    raw write,2,r12,rax
     lit rsi,"\n",2
     xor eax,eax
     xchg [stageActive],rax
     testj z,rax,1f
     mov qword ptr [name],offset staging
     call deleteNamed
-1:  raw 60,125
+1:  raw exit,125
 badArgs:  die "invalid or missing arguments, see rivet --help"
 badName:  die "expected a local name using letters, digits, hyphen, underscore, dot or colon"
 busy:  die "resource is in use"
 notRunning:  die "container is not running"
-.irp module,util,tree,storage,container,runtime,archive,build,copy
+.irp module,util,userns,tree,storage,container,terminal,runtime,inflate,archive,build,copy
     .include "src/\module\().s"
 .endr

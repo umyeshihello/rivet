@@ -25,7 +25,7 @@ print:
     mov edi,1
 writeAll:
     testj z,rdx,2f
-1:  raw 1
+1:  raw write
     cmpj e,rax,-4,1b
     testj le,rax,fail
     add rsi,rax
@@ -61,7 +61,7 @@ decimal:
     mov edx,offset number+39
     sub rdx,rsi
     ret
-# parseNumber(text, base, field width) for PID and tar numeric fields.
+# parseNumber(text, base, field width) stops after a space or NUL.
 parseNumber:
     xor eax,eax
     mov rcx,rdx
@@ -70,11 +70,12 @@ parseNumber:
     testj z,edx,2f
     cmpj e,edx,32,2f
     sub edx,48
-    cmpj ae,edx,esi,badArgs
+    cmpj ae,edx,esi,badNumber
     imul rax,rsi
     add rax,rdx
     loop 1b
 2:  ret
+badNumber:  die "expected a number"
 .section .rodata
 allowed: .ascii "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.:"
 .equ allowedLen,.-allowed
@@ -106,23 +107,24 @@ resource:
     call openPair
 closeKeep:
     push rax
-    raw 3
+    raw close
     pop rax
     ret
 openPair:
     mov r8,rdi
     invoke valid,rsi
     mov r9,rsi
-    sys 257,[base],r8,DIR
-    sys 257,rax,r9,DIR
+    sys openat,[base],r8,DIR
+    sys openat,rax,r9,DIR
     ret
 openRoot:
     call resource
-    sys 257,rax,"offset root",DIR
+    sys openat,rax,"offset root",DIR
     mov [source],rax
-    jmp closeKeep
+    call closeKeep
+    jmp enterUser
 exclusive:
-    raw 73,,6
+    raw flock,,LOCK_EX|LOCK_NB
     testj s,rax,busy
     ret
 readSmall:
@@ -131,9 +133,9 @@ readSmall:
     ret
 optionalFile:
     mov r8,rsi
-    raw 2,,0x20000
+    raw open,,O_NOFOLLOW
     testj s,rax,1f
-    sys 0,rax,r8,MAX
+    sys read,rax,r8,MAX
     mov byte ptr [rsi+rax],0
     jmp closeKeep
 1:  ret
@@ -144,12 +146,13 @@ putNumber:
 putFile:
     mov r8,rsi
     mov r9,rdx
-    sys 2,,CREATE,0600
+    sys open,,CREATE,0600
     invoke writeAll,rax,r8,r9
-    sys 3
+    sys close
     ret
 # Split at byte sil. Return the next field in rdi, or NULL.
 split:
+    testj z,rdi,1f
     cmpj e,"byte ptr [rdi]",0,1f
     inc rdi
     cmpj ne,"byte ptr [rdi-1]",sil,split

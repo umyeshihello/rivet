@@ -4,7 +4,7 @@ Usage  rivet COMMAND [OPTIONS]
 Images
   import DIRECTORY IMAGE [COMMAND ...]  Copy a local root filesystem
   build -t IMAGE CONTEXT                Build a scratch image
-  load IMAGE [COMMAND ...] < root.tar   Import uncompressed tar from stdin
+  load IMAGE [COMMAND ...] < root.tar   Import a tar or tar.gz from stdin
   save IMAGE > root.tar                 Stream a filesystem tar to stdout
   images                                List local image names
   tag IMAGE NEW                         Copy an image
@@ -17,7 +17,7 @@ Containers
   start [-a] NAME                       Start detached or attached
   ps [-a] [-q]                          List running or all containers
   inspect NAME                          Show saved configuration and state
-  exec NAME COMMAND [ARG ...]           Join an active container
+  exec [-it] NAME COMMAND [ARG ...]     Join an active container
   logs [-f] NAME                        Read or follow detached output
   cp HOST NAME:/PATH                    Copy one file, either direction
   export NAME > root.tar                Stream the stored filesystem
@@ -30,7 +30,7 @@ Storage
   RIVET_HOME defaults to $HOME/.rivet
 
 Run options
-  --name NAME  -d  --rm  --read-only  -e KEY=VALUE  -w DIR
-  --network none|host  -v VOLUME:/dir[:ro]  -v /host/path:/dir[:ro]
+  --name NAME  -it  -d  --rm  --read-only  -e KEY=VALUE  -w DIR
+  --network none|host  -v VOLUME:/path[:ro]  -v /host/path:/path[:ro]
 
 Use trusted local images only. No registry or Docker daemon is required.

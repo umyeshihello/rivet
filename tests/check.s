@@ -26,7 +26,7 @@ vars status
 .endm
 .global _start
 _start:
-    raw 39
+    raw getpid
     mov edi,offset suffix
     mov ecx,10
 1:  xor edx,edx
@@ -35,7 +35,7 @@ _start:
     mov [rdi],dl
     inc rdi
     testj nz,eax,1b
-    sys 83,"offset directory",0700
+    sys mkdir,"offset directory",0700
     mov r14,-1
     scenario 0,build,-t,tiny,tests
     scenario 0,run,--rm,tiny
@@ -59,37 +59,47 @@ _start:
     scenario 0,rm,worker
     scenario 0,volume,rm,disk
     # Share one anonymous tar stream across the save/load children.
-    sys 319,"offset binary",0
+    sys memfd_create,"offset binary",0
     mov r15,rax
     mov r14d,1
     scenario 0,save,tiny
-    sys 8,r15,0,0
+    sys lseek,r15,0,0
     xor r14d,r14d
     scenario 0,load,restored,/probe
     mov r14,-1
     scenario 0,run,--rm,restored
     scenario 0,rmi,restored
+    # A gzip layer with a hard link and a path beyond the ustar name field.
+    lit rdi,"tests/layer.tar.gz"
+    sys open,,0
+    mov r15,rax
+    xor r14d,r14d
+    scenario 0,load,layer,/hard
+    mov r14,-1
+    scenario 0,run,--rm,layer
+    scenario 0,run,--rm,-w,/created/dir,layer,/deep/link
+    scenario 0,rmi,layer
     scenario 0,rmi,snapshot
     scenario 0,rmi,tiny
-    sys 80,"offset directory"
+    sys chdir,"offset directory"
 .irp path,images,containers,volumes
     lit rdi,"\path"
-    sys 84
+    sys rmdir
 .endr
-    sys 84,"offset directory"
+    sys rmdir,"offset directory"
     lit rsi,"assembly integration passed\n",1
-    raw 60,0
+    raw exit,0
 run:
-    sys 57
+    sys fork
     jz child
-    sys 61,rax,"offset status",0,0
+    sys wait4,rax,"offset status",0,0
     cmpj ne,r13d,[status],fail
     ret
 child:
     testj s,r14,execute
-    sys 33,r15,r14
+    sys dup2,r15,r14
 execute:
-    raw 59,"offset binary",r12,"offset envp"
+    raw execve,"offset binary",r12,"offset envp"
 fail:
     lit rsi,"assembly integration failed\n",2
-    raw 60,1
+    raw exit,1

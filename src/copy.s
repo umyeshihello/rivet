@@ -1,7 +1,7 @@
-# cp creates a new file. Guest paths may not escape root or follow symlinks.
+# cp creates a new file. Guest paths and symlinks resolve inside the root.
 .data
-readHow: .quad 0x20800,0,0x0c
-writeHow: .quad EXCL,0600,0x0c
+readHow: .quad O_NONBLOCK,0,RESOLVE_IN_ROOT
+writeHow: .quad EXCL,0600,RESOLVE_IN_ROOT
 .text
 do_cp:
     next rbx
@@ -9,19 +9,19 @@ do_cp:
     cmpj ne,"qword ptr [r15]",0,badArgs
     invoke guestSpec,rbx
     jz intoGuest
-    sys 437,[source],r13,"offset readHow",24
+    sys openat2,[source],r13,"offset readHow",24
     call fileSource
-    sys 257,[cwd],r12,EXCL,[writeHow+8]
+    sys openat,[cwd],r12,EXCL,[writeHow+8]
     jmp transferFile
 intoGuest:
     invoke guestSpec,r12
     jz badArgs
-    sys 257,[cwd],rbx,0x20800
+    sys openat,[cwd],rbx,O_NONBLOCK
     call fileSource
-    sys 437,[source],r13,"offset writeHow",24
+    sys openat2,[source],r13,"offset writeHow",24
 transferFile:
     invoke pump,rax,r14
-    sys 3
+    sys close
     jmp ok
 guestSpec:
     mov r13,rdi
@@ -36,11 +36,11 @@ guestSpec:
 2:  ret
 fileSource:
     mov r14,rax
-    sys 5,r14,"offset scratch"
-    mov eax,[scratch+24]
+    sys fstat,r14,"offset scratch"
+    mov eax,[scratch+ST_MODE]
     mov edx,eax
-    and eax,0xf000
-    cmpj ne,eax,0x8000,unsupported
+    and eax,S_IFMT
+    cmpj ne,eax,S_IFREG,unsupported
     and edx,0777
     or edx,0600
     mov [writeHow+8],rdx

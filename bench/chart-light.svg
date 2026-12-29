@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 296" role="img" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+<title>Median container latency in milliseconds, Rivet and Podman</title>
+<rect width="760" height="296" rx="8" fill="#ffffff"/>
+<text x="20.0" y="32" font-size="17" fill="#191919" text-anchor="start" font-weight="600">Container latency</text>
+<text x="20.0" y="54" font-size="13" fill="#666666" text-anchor="start" font-weight="400">Median milliseconds, lower is better</text>
+<rect x="570" y="22" width="12" height="12" rx="3" fill="#257de0"/>
+<text x="588.0" y="33" font-size="13" fill="#191919" text-anchor="start" font-weight="400">Rivet</text>
+<rect x="655" y="22" width="12" height="12" rx="3" fill="#f47230"/>
+<text x="673.0" y="33" font-size="13" fill="#191919" text-anchor="start" font-weight="400">Podman</text>
+<rect x="189" y="84" width="1" height="196" fill="#c8c8c8"/>
+<text x="20.0" y="110" font-size="14" fill="#191919" text-anchor="start" font-weight="600">Run Alpine</text>
+<text x="20.0" y="128" font-size="12" fill="#666666" text-anchor="start" font-weight="400">run --rm /bin/true</text>
+<path d="M190 92h68.8a4.0 4.0 0 0 1 4.0 4.0v12.0a4.0 4.0 0 0 1 -4.0 4.0h-68.8z" fill="#257de0"/>
+<text x="270.8" y="107" font-size="13" fill="#191919" text-anchor="start" font-weight="400">91</text>
+<path d="M190 114h471.4a4.0 4.0 0 0 1 4.0 4.0v12.0a4.0 4.0 0 0 1 -4.0 4.0h-471.4z" fill="#f47230"/>
+<text x="673.4" y="129" font-size="13" fill="#191919" text-anchor="start" font-weight="400">591</text>
+<text x="20.0" y="178" font-size="14" fill="#191919" text-anchor="start" font-weight="600">Run Debian slim</text>
+<text x="20.0" y="196" font-size="12" fill="#666666" text-anchor="start" font-weight="400">run --rm /bin/true</text>
+<path d="M190 160h496.0a4.0 4.0 0 0 1 4.0 4.0v12.0a4.0 4.0 0 0 1 -4.0 4.0h-496.0z" fill="#257de0"/>
+<text x="698.0" y="175" font-size="13" fill="#191919" text-anchor="start" font-weight="400">622</text>
+<path d="M190 182h466.7a4.0 4.0 0 0 1 4.0 4.0v12.0a4.0 4.0 0 0 1 -4.0 4.0h-466.7z" fill="#f47230"/>
+<text x="668.7" y="197" font-size="13" fill="#191919" text-anchor="start" font-weight="400">585</text>
+<text x="20.0" y="246" font-size="14" fill="#191919" text-anchor="start" font-weight="600">Exec</text>
+<text x="20.0" y="264" font-size="12" fill="#666666" text-anchor="start" font-weight="400">in a running container</text>
+<path d="M190 228h0.0a2.8 2.8 0 0 1 2.8 2.8v14.4a2.8 2.8 0 0 1 -2.8 2.8h-0.0z" fill="#257de0"/>
+<text x="200.8" y="243" font-size="13" fill="#191919" text-anchor="start" font-weight="400">3.5</text>
+<path d="M190 250h246.1a4.0 4.0 0 0 1 4.0 4.0v12.0a4.0 4.0 0 0 1 -4.0 4.0h-246.1z" fill="#f47230"/>
+<text x="448.1" y="265" font-size="13" fill="#191919" text-anchor="start" font-weight="400">311</text>
+</svg>

@@ -1,0 +1,87 @@
+{
+ "load alpine": {
+  "rivet": {
+   "median": 341.0,
+   "min": 339.7,
+   "max": 346.6,
+   "runs": 3
+  },
+  "podman": {
+   "median": 972.8,
+   "min": 949.6,
+   "max": 974.4,
+   "runs": 3
+  }
+ },
+ "load debian": {
+  "rivet": {
+   "median": 2802.4,
+   "min": 2773.2,
+   "max": 2823.5,
+   "runs": 3
+  },
+  "podman": {
+   "median": 6314.1,
+   "min": 6212.1,
+   "max": 6391.2,
+   "runs": 3
+  }
+ },
+ "run alpine": {
+  "rivet": {
+   "median": 90.5,
+   "min": 86.3,
+   "max": 102.3,
+   "runs": 15
+  },
+  "podman": {
+   "median": 590.9,
+   "min": 567.3,
+   "max": 631.9,
+   "runs": 15
+  }
+ },
+ "run debian": {
+  "rivet": {
+   "median": 621.5,
+   "min": 566.3,
+   "max": 674.4,
+   "runs": 10
+  },
+  "podman": {
+   "median": 585.1,
+   "min": 582.9,
+   "max": 623.5,
+   "runs": 10
+  }
+ },
+ "monitor": {
+  "rivet": {
+   "processes": 2,
+   "pss_kib": 168
+  },
+  "podman": {
+   "processes": 1,
+   "pss_kib": 718
+  }
+ },
+ "exec": {
+  "rivet": {
+   "median": 3.5,
+   "min": 3.1,
+   "max": 3.9,
+   "runs": 20
+  },
+  "podman": {
+   "median": 310.9,
+   "min": 289.6,
+   "max": 330.0,
+   "runs": 20
+  }
+ },
+ "binary_bytes": 47248,
+ "host": {
+  "kernel": "6.12.122+deb13-amd64",
+  "podman": "podman version 5.4.2"
+ }
+}

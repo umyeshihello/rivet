@@ -7,8 +7,8 @@ do_build:
 buildTag:
     next r12
     next r13
-    sys 257,[cwd],r13,DIR
-    sys 81,rax
+    sys openat,[cwd],r13,DIR
+    sys fchdir,rax
     lit rdi,"Dockerfile"
     invoke readSmall,,"offset recipe"
     cmpj ae,rax,MAX,badArgs
@@ -23,7 +23,8 @@ buildTag:
     jne badRecipe
     mov r14,rdi
     invoke valid,rbx
-    sys 2,rbx,DIR
+    inc qword ptr [foreign]
+    sys open,rbx,DIR
     invoke stageCopy,"offset images",r12
     cmpj e,"byte ptr [r14]",0,publishPrint
     lit rsi,"CMD "

@@ -2,3 +2,5 @@
 *.o
 /tests/check
 /tests/rootfs/probe
+/tests/layer
+/tests/layer.tar.gz

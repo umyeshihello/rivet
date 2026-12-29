@@ -1,4 +1,4 @@
-vars stageActive,source,parent
+vars stageActive,source,parent,foreign
 .lcomm defaults,MAX+8
 .data
 staging: .ascii ".tmp-"
@@ -6,34 +6,38 @@ staging: .ascii ".tmp-"
 .text
 # Build in a private directory, then publish with RENAME_NOREPLACE.
 stage:
+    call enterUser
     mov r8,rdi
     invoke valid,rsi
     mov [name],rsi
-    sys 257,[base],r8,DIR
+    sys openat,[base],r8,DIR
     mov [parent],rax
-    raw 39
+    raw getpid
     invoke decimal,rax
     invoke append,"offset staging+5",rax
-    sys 258,[parent],"offset staging",0700
+    sys mkdirat,[parent],"offset staging",0700
     inc qword ptr [stageActive]
-    sys 257,[parent],"offset staging",DIR
+    sys openat,[parent],"offset staging",DIR
     mov [entity],rax
-    sys 81,rax
-    sys 83,"offset root",0700
+    sys fchdir,rax
+    sys mkdir,"offset root",0755
     ret
 publish:
-    sys 316,[parent],"offset staging",[parent],[name],1
+    raw renameat2,[parent],"offset staging",[parent],[name],1
+    cmpj e,rax,-17,nameTaken
+    testj s,rax,fail
     mov qword ptr [stageActive],0
     ret
+nameTaken:  die "that name is already in use"
 # Copy a tree from fd rax to a new resource (category rdi, name rsi).
 stageCopy:
     mov [source],rax
     call stage
-    sys 2,"offset root",DIR
+    sys open,"offset root",DIR
     push rax
     invoke walk,[source],rax,"offset copyEntry"
     pop rdi
-    raw 3
+    raw close
     ret
 # Linux places argv strings consecutively on the initial user stack.
 # Save that NUL-separated range directly, before mutating any arguments.
@@ -54,7 +58,8 @@ storeArgs:
 do_import:
     next rbx
     next r12
-    sys 257,[cwd],rbx,DIR
+    sys openat,[cwd],rbx,DIR
+    inc qword ptr [foreign]
     invoke stageCopy,"offset images",r12
 storeDefault:
     invoke storeArgs,"offset cmd",r15
@@ -75,10 +80,10 @@ publishPrint:
 cloneRoot:
     push rdx
     call resource
-    sys 81,rax
+    sys fchdir,rax
     invoke optionalFile,"offset cmd","offset defaults"
     mov rbx,rax
-    sys 2,"offset root",DIR
+    sys open,"offset root",DIR
     pop rdi
     invoke stageCopy,,r12
     ret
@@ -100,6 +105,7 @@ removeEntity:
     call deleteNamed
     jmp printName
 deleteNamed:
+    call enterUser
     mov r12,[parent]
     mov r14,[name]
     jmp deleteDir
@@ -119,14 +125,14 @@ bothFlag:
     inc qword ptr [showAll]
     jmp list
 listReady:
-    sys 257,[base],r13,DIR
+    sys openat,[base],r13,DIR
     invoke walk,rax,r13,"offset listEntry"
     jmp ok
 listEntry:
     cmpj e,"byte ptr [r14]",'.',3f
     cmpj ne,r13,"offset containers",2f
-    sys 257,r12,r14,DIR
-    raw 73,rax,6
+    sys openat,r12,r14,DIR
+    raw flock,rax,LOCK_EX|LOCK_NB
     call closeKeep
     testj s,rax,1f
     cmpj e,"qword ptr [showAll]",0,3f

@@ -37,7 +37,7 @@ vars home,cwd,base,name,entity,quiet,showAll,force
 usage: .incbin "help.txt"
 .byte 0
 dot: .asciz "."
-.irp entry,root,images,containers,volumes,cmd
+.irp entry,root,images,containers,volumes,cmd,lower,upper,work,identity
 \entry: .asciz "\entry"
 .endr
 cfg: .asciz "config"
@@ -134,6 +134,6 @@ badArgs:  die "invalid or missing arguments, see rivet --help"
 badName:  die "expected a local name using letters, digits, hyphen, underscore, dot or colon"
 busy:  die "resource is in use"
 notRunning:  die "container is not running"
-.irp module,util,userns,tree,storage,container,terminal,runtime,inflate,archive,build,copy
+.irp module,util,userns,layer,tree,storage,container,terminal,runtime,inflate,archive,build,copy
     .include "src/\module\().s"
 .endr

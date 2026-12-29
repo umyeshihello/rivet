@@ -33,6 +33,7 @@ nameTaken:  die "that name is already in use"
 stageCopy:
     mov [source],rax
     call stage
+copySource:
     sys open,"offset root",DIR
     push rax
     invoke walk,[source],rax,"offset copyEntry"
@@ -75,7 +76,7 @@ cloneResource:
 publishPrint:
     call publish
     jmp printName
-# Clone source category/name to category rdx, name r12. Return default
+# Copy source category/name to category rdx, name r12. Return default
 # command length in rbx (absent in images built without CMD).
 cloneRoot:
     push rdx
@@ -83,6 +84,7 @@ cloneRoot:
     sys fchdir,rax
     invoke optionalFile,"offset cmd","offset defaults"
     mov rbx,rax
+    invoke requireRoot,"offset snapshot"
     sys open,"offset root",DIR
     pop rdi
     invoke stageCopy,,r12
@@ -101,11 +103,14 @@ newVolume:
 removeNamed:
     invoke selectEntity,r13,[r15]
     invoke exclusive,[entity]
+    cmpj ne,r13,"offset images",removeEntity
+    call imageUnused
 removeEntity:
     call deleteNamed
     jmp printName
 deleteNamed:
     call enterUser
+    raw umount2,"offset root",MNT_DETACH
     mov r12,[parent]
     mov r14,[name]
     jmp deleteDir

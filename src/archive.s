@@ -11,7 +11,7 @@ do_save:
     mov rax,[source]
     jmp emitArchive
 exportRoot:
-    call enterUser
+    invoke requireRoot,"offset snapshot"
     sys open,"offset root",DIR
 emitArchive:
     mov qword ptr [tarEnd],offset tarPath

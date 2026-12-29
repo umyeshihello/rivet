@@ -31,7 +31,18 @@ guestSpec:
     mov byte ptr [r13-1],0
     inc r13
     mov rsi,rdi
-    invoke openRoot,"offset containers"
+    invoke selectEntity,"offset containers"
+    sys fchdir,rax
+    # The shared lock keeps a stopped container from starting meanwhile.
+    raw flock,[entity],LOCK_SH|LOCK_NB
+    testj s,rax,3f
+    invoke requireRoot,"offset readWrite"
+    sys open,"offset root",DIR
+    jmp 4f
+3:  call findProcess
+    sys open,"offset procRoot",O_PATH|0x10000
+4:  mov [source],rax
+    call enterUser
     test r13,r13
 2:  ret
 fileSource:

@@ -43,7 +43,7 @@ newContainer:
     mov r12d,offset generated
     invoke append,r12,rax
 named:
-    invoke cloneRoot,"offset images",rbx,"offset containers"
+    invoke newLayer,rbx,r12
     pop rsi
     invoke storeArgs,"offset cfg"
     cmpj e,"qword ptr [r15]",0,1f
@@ -192,14 +192,7 @@ waitContainer:
     jmp ok
 running:
     match r14,busy,start
-    invoke readSmall,"offset pidfile","offset scratch"
-    invoke parseNumber,"offset scratch",10,10
-    sys pidfd_open,rax,0
-    mov [pidfd],rax
-    call verifyRoot
-    # Check the lock again after obtaining the stable kernel process handle.
-    raw flock,[entity],LOCK_EX|LOCK_NB
-    testj ns,rax,notRunning
+    call findProcess
     match r14,join,exec
     mov ebx,19
     match r14,sendSignal,pause
@@ -214,6 +207,17 @@ running:
     pop rdi
     jnz stopped
     jmp killNow
+# Open a stable handle to the workload and prove that it is this container.
+findProcess:
+    invoke readSmall,"offset pidfile","offset scratch"
+    invoke parseNumber,"offset scratch",10,10
+    sys pidfd_open,rax,0
+    mov [pidfd],rax
+    call verifyRoot
+    # Check the lock again now that the process cannot be replaced.
+    raw flock,[entity],LOCK_EX|LOCK_NB
+    testj ns,rax,notRunning
+    ret
 forceRemove:
     cmpj e,"qword ptr [force]",0,busy
 killNow:
@@ -233,8 +237,9 @@ startExisting:
     cmp qword ptr [attached],0
     sete byte ptr [detach]
     call saveTerminal
+    invoke exclusive,[entity]
+    invoke requireRoot,"offset readWrite"
 startHere:
-    call enterUser
     invoke exclusive,[entity]
     invoke readArgs,"offset cmd","offset defaults"
     raw unlink,"offset pidfile"

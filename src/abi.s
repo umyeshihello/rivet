@@ -6,7 +6,7 @@
     syscalls \rest
 .endif
 .endm
-syscalls symlink,88,chmod,90,read,0,write,1,open,2,close,3,stat,4,fstat,5,poll,7
+syscalls readlink,89,symlink,88,chmod,90,read,0,write,1,open,2,close,3,stat,4,fstat,5,poll,7
 syscalls lseek,8,rt_sigaction,13,rt_sigprocmask,14,ioctl,16,dup2,33,pause,34,nanosleep,35
 syscalls getpid,39,socket,41,fork,57,execve,59,exit,60,wait4,61,fcntl,72
 syscalls flock,73,getcwd,79,chdir,80,fchdir,81,mkdir,83,rmdir,84,unlink,87

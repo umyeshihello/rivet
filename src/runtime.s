@@ -1,12 +1,10 @@
 vars hostRoot
 .lcomm execPath,4096
 .lcomm procRoot,4096
-.equ MS_PRIVATE_REC,0x44000
 .equ MS_BIND,4096
 .equ MS_NOSUID,2
 .equ MS_NOSUID_NODEV,6
 .equ MS_NOEXEC,8
-.equ MNT_DETACH,2
 .data
 capHeader: .long 0x20080522,0
 # Docker's default capability set, confined to the user namespace.
@@ -47,6 +45,7 @@ isolate:
     mov r12,rax
     mov edi,[pipefds+4]
     raw close
+    call recordRoot
     invoke putNumber,"offset pidfile",r12
     mov edi,[syncfds+4]
     raw write,,"offset dot",1
@@ -278,9 +277,9 @@ join:
     jmp drop
 
 # Before signaling, compare the process root with this container's stored
-# directory. A stale PID alone must never authorize signaling a new process.
+# root as recorded at startup. A stale PID alone must never authorize signaling a new process.
 .lcomm pidStat,144
-.lcomm rootStat,144
+.lcomm rootStat,MAX+1
 verifyRoot:
     lit rsi,"/proc/"
     invoke append,"offset procRoot"
@@ -288,7 +287,7 @@ verifyRoot:
     lit rsi,"/root"
     call append
     sys stat,"offset procRoot","offset pidStat"
-    sys stat,"offset root","offset rootStat"
+    invoke readSmall,"offset identity","offset rootStat"
     args "offset pidStat","offset rootStat"
     mov ecx,2
     repe cmpsq

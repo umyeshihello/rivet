@@ -47,9 +47,12 @@ _start:
     scenario 0,rename,created,renamed
     scenario 0,cp,help.txt,renamed:/copied
     scenario 0,start,-a,renamed
+    scenario 125,rmi,tiny
     scenario 0,rm,renamed
     scenario 0,run,--name,worker,-d,tiny,/probe,sleep
     scenario 17,exec,worker,/probe,exec
+    scenario 0,cp,help.txt,worker:/running
+    scenario 125,cp,help.txt,worker:/running
     scenario 0,pause,worker
     scenario 0,unpause,worker
     scenario 0,kill,worker

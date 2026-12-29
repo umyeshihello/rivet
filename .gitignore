@@ -1,0 +1,4 @@
+/rivet
+*.o
+/tests/check
+/tests/rootfs/probe

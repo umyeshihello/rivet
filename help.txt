@@ -1,0 +1,36 @@
+Rivet 1.0  |  standalone x86-64 Linux container engine
+Usage  rivet COMMAND [OPTIONS]
+
+Images
+  import DIRECTORY IMAGE [COMMAND ...]  Copy a local root filesystem
+  build -t IMAGE CONTEXT                Build a scratch image
+  load IMAGE [COMMAND ...] < root.tar   Import uncompressed tar from stdin
+  save IMAGE > root.tar                 Stream a filesystem tar to stdout
+  images                                List local image names
+  tag IMAGE NEW                         Copy an image
+  commit NAME IMAGE                     Snapshot a container filesystem
+  rmi IMAGE                             Remove an image
+
+Containers
+  run [OPTIONS] IMAGE [COMMAND ...]     Create and start
+  create [OPTIONS] IMAGE [COMMAND ...]  Create without starting
+  start [-a] NAME                       Start detached or attached
+  ps [-a] [-q]                          List running or all containers
+  inspect NAME                          Show saved configuration and state
+  exec NAME COMMAND [ARG ...]           Join an active container
+  logs [-f] NAME                        Read or follow detached output
+  cp HOST NAME:/PATH                    Copy one file, either direction
+  export NAME > root.tar                Stream the stored filesystem
+  rename NAME NEW                       Rename a stopped container
+  pause | unpause | restart | stop | kill | wait NAME
+  rm [-f] NAME                          Remove a container
+
+Storage
+  volume create NAME | volume ls | volume rm NAME
+  RIVET_HOME defaults to $HOME/.rivet
+
+Run options
+  --name NAME  -d  --rm  --read-only  -e KEY=VALUE  -w DIR
+  --network none|host  -v VOLUME:/dir[:ro]  -v /host/path:/dir[:ro]
+
+Use trusted local images only. No registry or Docker daemon is required.
